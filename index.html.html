@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мишган рандомайзер</title>
+    <!-- Шрифты Google Fonts с системным fallback -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* === ПЕРЕМЕННЫЕ И ПАЛИТРА (Dark Glassmorphism + Neon) === */
+        :root {
+            --bg-dark: #070913;
+            --bg-glow-1: rgba(139, 92, 246, 0.25);
+            --bg-glow-2: rgba(6, 182, 212, 0.2);
+            --bg-glow-3: rgba(236, 72, 153, 0.14);
+
+            --glass-bg: rgba(17, 24, 39, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.11);
+            --glass-highlight: rgba(255, 255, 255, 0.06);
+
+            --neon-purple: #a855f7;
+            --neon-cyan: #06b6d4;
+            --neon-pink: #ec4899;
+            --neon-green: #10b981;
+            --neon-red: #ef4444;
+            --neon-gold: #f59e0b;
+
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+
+            --radius-lg: 24px;
+            --radius-md: 14px;
+            --radius-sm: 10px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 12% 18%, var(--bg-glow-1) 0%, transparent 45%),
+                radial-gradient(circle at 88% 25%, var(--bg-glow-2) 0%, transparent 45%),
+                radial-gradient(circle at 50% 88%, var(--bg-glow-3) 0%, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px 60px;
+            overflow-x: hidden;
+        }
+
+        /* Холст для конфетти поверх интерфейса */
+        #confettiCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* Главный контейнер */
+        .app-container {
+            width: 100%;
+            max-width: 720px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Заголовок */
+        header {
+            text-align: center;
+            margin-bottom: 2px;
+        }
+
+        header h1 {
+            font-size: clamp(1.85rem, 5vw, 2.5rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #67e8f9 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 32px rgba(168, 85, 247, 0.3);
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-top: 6px;
+        }
+
+        /* Стеклянная карточка */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            box-shadow: 0 22px 45px -15px rgba(0, 0, 0, 0.6), inset 0 1px 0 var(--glass-highlight);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        /* Переключатель режимов (4 вкладки) */
+        .mode-switcher {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            width: 100%;
+            background: rgba(0, 0, 0, 0.38);
+            padding: 6px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--glass-border);
+            gap: 6px;
+        }
+
+        .mode-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            font-weight: 600;
+            padding: 12px 8px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            min-width: 0;
+        }
+
+        .mode-btn.active {
+            color: #fff;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.45), rgba(6, 182, 212, 0.45));
+            border-color: rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 16px rgba(168, 85, 247, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .mode-btn:hover:not(.active) {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        /* Панели режимов */
+        .mode-panel {
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .mode-panel.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Сообщение об ошибке */
+        .error-toast {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #fca5a5;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .error-toast.show {
+            display: flex;
+            animation: shake 0.35s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        /* Поля ввода */
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .input-group label {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .value-badge {
+            color: var(--neon-cyan);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88rem;
+            background: rgba(6, 182, 212, 0.12);
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(6, 182, 212, 0.25);
+        }
+
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.38);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            padding: 12px 14px;
+            color: var(--text-main);
+            font-size: 1rem;
+            font-weight: 500;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        input[type="number"]:focus,
+        input[type="text"]:focus {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.2);
+            background: rgba(0, 0, 0, 0.55);
+        }
+
+        input.input-error {
+            border-color: var(--neon-red) !important;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+        }
+
+        /* Ползунок скорости */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.12);
+            outline: none;
+            margin: 6px 0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-cyan));
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.6);
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Степпер количества слов (− / число / +) */
+        .stepper-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stepper-control input[type="number"] {
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1.1rem;
+            max-width: 100px;
+            -moz-appearance: textfield;
+        }
+
+        .stepper-control input[type="number"]::-webkit-outer-spin-button,
+        .stepper-control input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .stepper-btn {
+            width: 46px;
+            height: 46px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            color: var(--text-main);
+            font-size: 1.35rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .stepper-btn:hover:not(:disabled) {
+            background: rgba(6, 182, 212, 0.22);
+            border-color: var(--neon-cyan);
+            color: #fff;
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.35);
+        }
+
+        .stepper-btn:active:not(:disabled) {
+            transform: scale(0.94);
+        }
+
+        .stepper-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        /* Динамическая сетка полей для слов */
+        .words-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+            gap: 10px;
+            max-height: 260px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .words-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .words-grid::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        .words-grid::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 10px;
+        }
+
+        .word-item {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .word-index {
+            position: absolute;
+            left: 11px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--neon-purple);
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .word-item input {
+            padding-left: 34px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            font-size: 0.94rem;
+        }
+
+        /* Главная кнопка запуска */
+        .btn-launch {
+            width: 100%;
+            padding: 16px 24px;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 1.12rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #fff;
+            background: linear-gradient(135deg, var(--neon-purple) 0%, var(--neon-pink) 50%, var(--neon-cyan) 100%);
+            background-size: 200% auto;
+            cursor: pointer;
+            box-shadow: 0 10px 25px -5px rgba(168, 85, 247, 0.5);
+            transition: all 0.25s ease;
+        }
+
+        .btn-launch:hover:not(:disabled) {
+            background-position: right center;
+            transform: translateY(-2px);
+            box-shadow: 0 14px 30px -5px rgba(6, 182, 212, 0.55);
+        }
+
+        .btn-launch:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn-launch:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(0.35);
+        }
+
+        /* === БАРАБАН ДЛЯ ЧИСЕЛ === */
+        .slot-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            padding: 6px 0;
+        }
+
+        .slot-machine {
+            position: relative;
+            width: 100%;
+            max-width: 340px;
+            height: 240px;
+            background: rgba(5, 7, 15, 0.88);
+            border: 2px solid rgba(168, 85, 247, 0.35);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(168, 85, 247, 0.15);
+        }
+
+        .slot-machine::before,
+        .slot-machine::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 75px;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .slot-machine::before {
+            top: 0;
+            background: linear-gradient(to bottom, #05070f 0%, transparent 100%);
+        }
+
+        .slot-machine::after {
+            bottom: 0;
+            background: linear-gradient(to top, #05070f 0%, transparent 100%);
+        }
+
+        .slot-highlight {
+            position: absolute;
+            top: 50%;
+            left: 10px;
+            right: 10px;
+            height: 80px;
+            transform: translateY(-50%);
+            border-top: 2px solid var(--neon-cyan);
+            border-bottom: 2px solid var(--neon-cyan);
+            background: rgba(6, 182, 212, 0.08);
+            border-radius: 12px;
+            z-index: 2;
+            pointer-events: none;
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.15);
+            transition: all 0.3s ease;
+        }
+
+        .slot-highlight.winner {
+            border-color: var(--neon-green);
+            background: rgba(16, 185, 129, 0.15);
+            box-shadow: 0 0 35px rgba(16, 185, 129, 0.4);
+        }
+
+        .slot-track {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            will-change: transform;
+            z-index: 1;
+        }
+
+        .slot-item {
+            height: 80px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.8rem;
+            font-weight: 800;
+            color: var(--text-main);
+            user-select: none;
+        }
+
+        /* === КОЛЕСО ФОРТУНЫ ДЛЯ СЛОВ === */
+        .wheel-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            padding: 6px 0;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .wheel-pointer {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 16px solid transparent;
+            border-right: 16px solid transparent;
+            border-top: 32px solid #ffffff;
+            filter: drop-shadow(0 0 10px var(--neon-pink)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+            z-index: 10;
+        }
+
+        #wheelCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 0 35px rgba(168, 85, 247, 0.25), 0 0 0 6px rgba(255, 255, 255, 0.08);
+        }
+
+        /* === МОНЕТКА (3D FLIP rotateX) === */
+        .coin-choices {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .coin-choice-btn {
+            background: rgba(0, 0, 0, 0.35);
+            border: 2px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .coin-choice-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .coin-choice-btn.active[data-side="heads"] {
+            color: #fef3c7;
+            border-color: #f59e0b;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.18));
+            box-shadow: 0 0 22px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .coin-choice-btn.active[data-side="tails"] {
+            color: #e0f2fe;
+            border-color: #38bdf8;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(148, 163, 184, 0.22));
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .coin-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            padding: 20px 0 6px;
+        }
+
+        .coin-stage {
+            width: 190px;
+            height: 190px;
+            perspective: 1000px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .coin-toss-container {
+            width: 170px;
+            height: 170px;
+            will-change: transform;
+        }
+
+        .coin {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+        .coin-face {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            user-select: none;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.4), 0 10px 25px rgba(0, 0, 0, 0.55);
+        }
+
+        /* Сторона ОРЁЛ */
+        .coin-heads {
+            background: radial-gradient(circle at 30% 30%, #fde68a 0%, #f59e0b 52%, #b45309 100%);
+            border: 8px solid #fbbf24;
+            color: #451a03;
+            box-shadow:
+                inset 0 0 0 4px rgba(120, 53, 15, 0.35),
+                inset 0 4px 18px rgba(255, 255, 255, 0.45),
+                0 0 28px rgba(245, 158, 11, 0.38);
+        }
+
+        /* Сторона РЕШКА (rotateX(180deg) для вращения вокруг X) */
+        .coin-tails {
+            background: radial-gradient(circle at 30% 30%, #f1f5f9 0%, #94a3b8 48%, #0284c7 100%);
+            border: 8px solid #bae6fd;
+            color: #082f49;
+            transform: rotateX(180deg);
+            box-shadow:
+                inset 0 0 0 4px rgba(3, 105, 161, 0.35),
+                inset 0 4px 18px rgba(255, 255, 255, 0.55),
+                0 0 28px rgba(56, 189, 248, 0.38);
+        }
+
+        .coin-emoji {
+            font-size: 3.1rem;
+            line-height: 1;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+        }
+
+        .coin-text {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .outcome-msg {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-top: 2px;
+            min-height: 24px;
+        }
+
+        .outcome-msg.win {
+            color: var(--neon-green);
+            text-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+        }
+
+        .outcome-msg.lose {
+            color: #fca5a5;
+        }
+
+        /* === КЛАССИЧЕСКАЯ РУЛЕТКА (0–36) === */
+        .roulette-bet-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+            gap: 6px;
+            background: rgba(0, 0, 0, 0.32);
+            padding: 12px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--glass-border);
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .roulette-bet-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .roulette-bet-grid::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+
+        .r-bet-btn {
+            height: 38px;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+
+        .r-bet-btn.r-green {
+            background: linear-gradient(135deg, #10b981, #059669);
+            grid-column: span 2;
+        }
+
+        .r-bet-btn.r-red {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+        }
+
+        .r-bet-btn.r-black {
+            background: linear-gradient(135deg, #1f2937, #0f172a);
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        .r-bet-btn:hover {
+            transform: scale(1.06);
+            filter: brightness(1.15);
+        }
+
+        .r-bet-btn.selected {
+            border-color: #38bdf8;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.75), inset 0 0 0 1px #fff;
+            transform: scale(1.08);
+            z-index: 2;
+        }
+
+        .roulette-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            padding: 6px 0;
+        }
+
+        .roulette-container {
+            position: relative;
+            width: 100%;
+            max-width: 380px;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #rouletteCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.75), 0 0 25px rgba(245, 158, 11, 0.22);
+        }
+
+        .roulette-result-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 58px;
+            padding: 4px 16px;
+            border-radius: 999px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #fff;
+            border: 2px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+
+        .roulette-result-badge.r-green {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .roulette-result-badge.r-red {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+        }
+
+        .roulette-result-badge.r-black {
+            background: linear-gradient(135deg, #1f2937, #090d16);
+        }
+
+        /* Блок результата */
+        .result-banner {
+            text-align: center;
+            min-height: 58px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .result-label {
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-muted);
+        }
+
+        .result-value {
+            font-size: clamp(1.6rem, 5vw, 2.3rem);
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffffff 0%, var(--neon-cyan) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            word-break: break-word;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .result-value.pop {
+            transform: scale(1.12);
+            filter: drop-shadow(0 0 16px rgba(6, 182, 212, 0.65));
+        }
+
+        /* Адаптивность */
+        @media (max-width: 520px) {
+            .glass-card {
+                padding: 16px;
+            }
+            .input-row {
+                gap: 10px;
+            }
+            .words-grid {
+                grid-template-columns: 1fr;
+            }
+            .roulette-bet-grid {
+                grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+                gap: 5px;
+            }
+            .r-bet-btn {
+                height: 36px;
+                font-size: 0.85rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .mode-switcher {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+            }
+            .mode-btn {
+                font-size: 0.9rem;
+                padding: 10px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="confettiCanvas"></canvas>
+
+    <div class="app-container">
+        <header>
+            <h1>Мишган рандомайзер</h1>
+            <p>Числа, слова, монетка и европейская рулетка</p>
+        </header>
+
+        <main class="glass-card">
+            <!-- Переключатель режимов -->
+            <div class="mode-switcher" role="tablist">
+                <button type="button" class="mode-btn active" id="tabNumbers" role="tab" aria-selected="true">
+                    <span>🎲</span> Числа
+                </button>
+                <button type="button" class="mode-btn" id="tabWords" role="tab" aria-selected="false">
+                    <span>🎡</span> Слова
+                </button>
+                <button type="button" class="mode-btn" id="tabCoin" role="tab" aria-selected="false">
+                    <span>🪙</span> Монетка
+                </button>
+                <button type="button" class="mode-btn" id="tabRoulette" role="tab" aria-selected="false">
+                    <span>🎯</span> Рулетка
+                </button>
+            </div>
+
+            <!-- Сообщение об ошибке -->
+            <div class="error-toast" id="errorToast" role="alert">
+                <span>⚠️</span>
+                <span id="errorText">Ошибка ввода</span>
+            </div>
+
+            <!-- РЕЖИМ 1: ЧИСЛА -->
+            <section class="mode-panel active" id="panelNumbers">
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="numMin">От (мин.)</label>
+                        <input type="number" id="numMin" value="1">
+                    </div>
+                    <div class="input-group">
+                        <label for="numMax">До (макс.)</label>
+                        <input type="number" id="numMax" value="100">
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="numDuration">
+                        <span>Скорость прокрута</span>
+                        <span class="value-badge" id="numDurationVal">3 сек.</span>
+                    </label>
+                    <input type="range" id="numDuration" min="1" max="5" step="0.5" value="3">
+                </div>
+
+                <div class="slot-wrapper">
+                    <div class="slot-machine">
+                        <div class="slot-highlight" id="slotHighlight"></div>
+                        <div class="slot-track" id="slotTrack">
+                            <div class="slot-item">—</div>
+                            <div class="slot-item">?</div>
+                            <div class="slot-item">—</div>
+                        </div>
+                    </div>
+                    <div class="result-banner">
+                        <span class="result-label" id="numResultLabel">Нажмите «Крутить»</span>
+                        <div class="result-value" id="numResultValue">...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- РЕЖИМ 2: СЛОВА -->
+            <section class="mode-panel" id="panelWords">
+                <div class="input-group">
+                    <label for="wordCount">Количество слов (2–30)</label>
+                    <div class="stepper-control">
+                        <button type="button" class="stepper-btn" id="btnWordMinus" aria-label="Уменьшить количество слов">−</button>
+                        <input type="number" id="wordCount" min="2" max="30" value="2">
+                        <button type="button" class="stepper-btn" id="btnWordPlus" aria-label="Увеличить количество слов">+</button>
+                    </div>
+                </div>
+
+                <div class="words-grid" id="wordsContainer"></div>
+
+                <div class="input-group">
+                    <label for="wordDuration">
+                        <span>Время вращения</span>
+                        <span class="value-badge" id="wordDurationVal">4 сек.</span>
+                    </label>
+                    <input type="range" id="wordDuration" min="1" max="10" step="0.5" value="4">
+                </div>
+
+                <div class="wheel-wrapper">
+                    <div class="wheel-container">
+                        <div class="wheel-pointer"></div>
+                        <canvas id="wheelCanvas" width="760" height="760"></canvas>
+                    </div>
+                    <div class="result-banner">
+                        <span class="result-label" id="wordResultLabel">Нажмите «Крутить»</span>
+                        <div class="result-value" id="wordResultValue">...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- РЕЖИМ 3: МОНЕТКА -->
+            <section class="mode-panel" id="panelCoin">
+                <div class="input-group">
+                    <label>Ваш прогноз</label>
+                    <div class="coin-choices">
+                        <button type="button" class="coin-choice-btn active" id="btnChooseHeads" data-side="heads">
+                            <span>🦅</span> Орёл
+                        </button>
+                        <button type="button" class="coin-choice-btn" id="btnChooseTails" data-side="tails">
+                            <span>🛡️</span> Решка
+                        </button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="coinDuration">
+                        <span>Длительность броска</span>
+                        <span class="value-badge" id="coinDurationVal">2 сек.</span>
+                    </label>
+                    <input type="range" id="coinDuration" min="1.5" max="4" step="0.5" value="2">
+                </div>
+
+                <div class="coin-wrapper">
+                    <div class="coin-stage">
+                        <div class="coin-toss-container" id="coinTossContainer">
+                            <div class="coin" id="coinElement">
+                                <div class="coin-face coin-heads">
+                                    <span class="coin-emoji">🦅</span>
+                                    <span class="coin-text">ОРЁЛ</span>
+                                </div>
+                                <div class="coin-face coin-tails">
+                                    <span class="coin-emoji">🛡️</span>
+                                    <span class="coin-text">РЕШКА</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="result-banner">
+                        <span class="result-label" id="coinResultLabel">Выберите сторону и подбросьте монетку</span>
+                        <div class="result-value" id="coinResultValue">...</div>
+                        <div class="outcome-msg" id="coinOutcomeMsg"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- РЕЖИМ 4: РУЛЕТКА (0–36) -->
+            <section class="mode-panel" id="panelRoulette">
+                <div class="input-group">
+                    <label>
+                        <span>Выберите число (ставка 0–36)</span>
+                        <span class="value-badge" id="rouletteSelectedVal">Выбрано: 0 (Зелёное)</span>
+                    </label>
+                    <div class="roulette-bet-grid" id="rouletteBetGrid"></div>
+                </div>
+
+                <div class="input-group">
+                    <label for="rouletteDuration">
+                        <span>Длительность вращения</span>
+                        <span class="value-badge" id="rouletteDurationVal">5 сек.</span>
+                    </label>
+                    <input type="range" id="rouletteDuration" min="3" max="8" step="0.5" value="5">
+                </div>
+
+                <div class="roulette-wrapper">
+                    <div class="roulette-container">
+                        <canvas id="rouletteCanvas" width="760" height="760"></canvas>
+                    </div>
+                    <div class="result-banner">
+                        <span class="result-label" id="rouletteResultLabel">Выберите число и крутите рулетку</span>
+                        <div id="rouletteResultDisplay" class="result-value">...</div>
+                        <div class="outcome-msg" id="rouletteOutcomeMsg"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Кнопка запуска -->
+            <button type="button" class="btn-launch" id="btnLaunch">
+                Крутить
+            </button>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // === СОСТОЯНИЕ ПРИЛОЖЕНИЯ ===
+            let currentMode = 'numbers'; // 'numbers' | 'words' | 'coin' | 'roulette'
+            let isAnimating = false;
+
+            // Состояние колеса слов
+            let currentWheelAngle = 0;
+
+            // Состояние монетки
+            let selectedCoinSide = 'heads'; // 'heads' | 'tails'
+            let currentCoinRotation = 0; // в градусах (rotateX)
+
+            // Состояние европейской рулетки
+            const ROULETTE_ORDER = [
+                0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23,
+                10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+            ];
+            const ROULETTE_RED_NUMS = new Set([
+                1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36
+            ]);
+            let selectedRouletteNumber = 0;
+            let rouletteWheelAngle = 0;
+            let rouletteBallAngle = -Math.PI / 2;
+            let rouletteBallRadiusRatio = 0.87;
+
+            const WHEEL_COLORS = [
+                '#8b5cf6', '#06b6d4', '#ec4899', '#10b981',
+                '#f59e0b', '#3b82f6', '#ef4444', '#14b8a6',
+                '#a855f7', '#6366f1', '#f43f5e', '#84cc16'
+            ];
+
+            // === DOM ЭЛЕМЕНТЫ ===
+            const tabNumbers = document.getElementById('tabNumbers');
+            const tabWords = document.getElementById('tabWords');
+            const tabCoin = document.getElementById('tabCoin');
+            const tabRoulette = document.getElementById('tabRoulette');
+
+            const panelNumbers = document.getElementById('panelNumbers');
+            const panelWords = document.getElementById('panelWords');
+            const panelCoin = document.getElementById('panelCoin');
+            const panelRoulette = document.getElementById('panelRoulette');
+
+            const btnLaunch = document.getElementById('btnLaunch');
+            const errorToast = document.getElementById('errorToast');
+            const errorText = document.getElementById('errorText');
+
+            // Числа
+            const numMinInput = document.getElementById('numMin');
+            const numMaxInput = document.getElementById('numMax');
+            const numDurationInput = document.getElementById('numDuration');
+            const numDurationVal = document.getElementById('numDurationVal');
+            const slotTrack = document.getElementById('slotTrack');
+            const slotHighlight = document.getElementById('slotHighlight');
+            const numResultLabel = document.getElementById('numResultLabel');
+            const numResultValue = document.getElementById('numResultValue');
+
+            // Слова
+            const wordCountInput = document.getElementById('wordCount');
+            const btnWordMinus = document.getElementById('btnWordMinus');
+            const btnWordPlus = document.getElementById('btnWordPlus');
+            const wordsContainer = document.getElementById('wordsContainer');
+            const wordDurationInput = document.getElementById('wordDuration');
+            const wordDurationVal = document.getElementById('wordDurationVal');
+            const wheelCanvas = document.getElementById('wheelCanvas');
+            const wheelCtx = wheelCanvas.getContext('2d');
+            const wordResultLabel = document.getElementById('wordResultLabel');
+            const wordResultValue = document.getElementById('wordResultValue');
+
+            // Монетка
+            const btnChooseHeads = document.getElementById('btnChooseHeads');
+            const btnChooseTails = document.getElementById('btnChooseTails');
+            const coinDurationInput = document.getElementById('coinDuration');
+            const coinDurationVal = document.getElementById('coinDurationVal');
+            const coinTossContainer = document.getElementById('coinTossContainer');
+            const coinElement = document.getElementById('coinElement');
+            const coinResultLabel = document.getElementById('coinResultLabel');
+            const coinResultValue = document.getElementById('coinResultValue');
+            const coinOutcomeMsg = document.getElementById('coinOutcomeMsg');
+
+            // Рулетка
+            const rouletteBetGrid = document.getElementById('rouletteBetGrid');
+            const rouletteSelectedVal = document.getElementById('rouletteSelectedVal');
+            const rouletteDurationInput = document.getElementById('rouletteDuration');
+            const rouletteDurationVal = document.getElementById('rouletteDurationVal');
+            const rouletteCanvas = document.getElementById('rouletteCanvas');
+            const rCtx = rouletteCanvas.getContext('2d');
+            const rouletteResultLabel = document.getElementById('rouletteResultLabel');
+            const rouletteResultDisplay = document.getElementById('rouletteResultDisplay');
+            const rouletteOutcomeMsg = document.getElementById('rouletteOutcomeMsg');
+
+            // Конфетти
+            const confettiCanvas = document.getElementById('confettiCanvas');
+            const cCtx = confettiCanvas.getContext('2d');
+            let particles = [];
+            let confettiAnimId = null;
+
+            // === УТИЛИТЫ ===
+            function showError(msg) {
+                errorText.textContent = msg;
+                errorToast.classList.remove('show');
+                void errorToast.offsetWidth;
+                errorToast.classList.add('show');
+            }
+
+            function hideError() {
+                errorToast.classList.remove('show');
+            }
+
+            function getRandomInt(min, max) {
+                return Math.floor(Math.random() * (max - min + 1)) + min;
+            }
+
+            function easeOutQuart(t) {
+                return 1 - Math.pow(1 - t, 4);
+            }
+
+            function easeOutCubic(t) {
+                return 1 - Math.pow(1 - t, 3);
+            }
+
+            function getWordsList(usePlaceholders) {
+                const inputs = Array.from(wordsContainer.querySelectorAll('input'));
+                return inputs.map((input, idx) => {
+                    const val = input.value.trim();
+                    if (val === '' && usePlaceholders) {
+                        return `Слово ${idx + 1}`;
+                    }
+                    return val;
+                });
+            }
+
+            // === ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ===
+            function switchMode(mode) {
+                if (isAnimating) return;
+                currentMode = mode;
+                hideError();
+
+                const tabs = [
+                    { btn: tabNumbers, panel: panelNumbers, name: 'numbers' },
+                    { btn: tabWords, panel: panelWords, name: 'words' },
+                    { btn: tabCoin, panel: panelCoin, name: 'coin' },
+                    { btn: tabRoulette, panel: panelRoulette, name: 'roulette' }
+                ];
+
+                tabs.forEach(item => {
+                    const isActive = item.name === mode;
+                    item.btn.classList.toggle('active', isActive);
+                    item.btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    item.panel.classList.toggle('active', isActive);
+                });
+
+                if (mode === 'words') {
+                    btnLaunch.textContent = 'Крутить';
+                    drawWheel(getWordsList(true));
+                } else if (mode === 'coin') {
+                    btnLaunch.textContent = 'Подбросить монетку';
+                } else if (mode === 'roulette') {
+                    btnLaunch.textContent = 'Крутить рулетку';
+                    drawRouletteWheel();
+                } else {
+                    btnLaunch.textContent = 'Крутить';
+                }
+            }
+
+            tabNumbers.addEventListener('click', () => switchMode('numbers'));
+            tabWords.addEventListener('click', () => switchMode('words'));
+            tabCoin.addEventListener('click', () => switchMode('coin'));
+            tabRoulette.addEventListener('click', () => switchMode('roulette'));
+
+            // Обновление подписей ползунков
+            numDurationInput.addEventListener('input', () => {
+                numDurationVal.textContent = `${numDurationInput.value} сек.`;
+            });
+            wordDurationInput.addEventListener('input', () => {
+                wordDurationVal.textContent = `${wordDurationInput.value} сек.`;
+            });
+            coinDurationInput.addEventListener('input', () => {
+                coinDurationVal.textContent = `${coinDurationInput.value} сек.`;
+            });
+            rouletteDurationInput.addEventListener('input', () => {
+                rouletteDurationVal.textContent = `${rouletteDurationInput.value} сек.`;
+            });
+
+            // === РЕЖИМ 1: ЧИСЛА ===
+            function runNumbersAnimation() {
+                const min = parseInt(numMinInput.value, 10);
+                const max = parseInt(numMaxInput.value, 10);
+                const durationSec = parseFloat(numDurationInput.value) || 3;
+
+                if (isNaN(min) || isNaN(max)) {
+                    showError('Введите корректные целые числа в поля «От» и «До».');
+                    return;
+                }
+                if (min >= max) {
+                    showError('Значение «От» должно быть строго меньше значения «До».');
+                    return;
+                }
+
+                hideError();
+                isAnimating = true;
+                btnLaunch.disabled = true;
+                slotHighlight.classList.remove('winner');
+                numResultValue.classList.remove('pop');
+                numResultLabel.textContent = 'Крутим барабан...';
+                numResultValue.textContent = '...';
+
+                const winner = getRandomInt(min, max);
+                const itemHeight = 80;
+                const totalItems = Math.max(25, Math.round(durationSec * 14));
+                const targetIndex = totalItems - 2;
+
+                slotTrack.innerHTML = '';
+                for (let i = 0; i < totalItems; i++) {
+                    const div = document.createElement('div');
+                    div.className = 'slot-item';
+                    div.textContent = i === targetIndex ? winner : getRandomInt(min, max);
+                    slotTrack.appendChild(div);
+                }
+
+                const finalOffset = -(targetIndex - 1) * itemHeight;
+                const startTime = performance.now();
+                const durationMs = durationSec * 1000;
+
+                function animateSlot(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / durationMs, 1);
+                    const eased = easeOutQuart(progress);
+                    slotTrack.style.transform = `translateY(${eased * finalOffset}px)`;
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animateSlot);
+                    } else {
+                        isAnimating = false;
+                        btnLaunch.disabled = false;
+                        slotHighlight.classList.add('winner');
+                        numResultLabel.textContent = 'Выпало число';
+                        numResultValue.textContent = winner;
+                        numResultValue.classList.add('pop');
+                        fireConfetti();
+                    }
+                }
+
+                slotTrack.style.transform = 'translateY(0px)';
+                requestAnimationFrame(animateSlot);
+            }
+
+            // === РЕЖИМ 2: СЛОВА ===
+            function updateStepperButtons(count) {
+                btnWordMinus.disabled = count <= 2;
+                btnWordPlus.disabled = count >= 30;
+            }
+
+            function generateWordFields(count) {
+                const safeCount = Math.max(2, Math.min(30, parseInt(count, 10) || 2));
+                wordCountInput.value = safeCount;
+                updateStepperButtons(safeCount);
+
+                const existingValues = Array.from(wordsContainer.querySelectorAll('input')).map(el => el.value);
+                wordsContainer.innerHTML = '';
+
+                for (let i = 0; i < safeCount; i++) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'word-item';
+
+                    const badge = document.createElement('span');
+                    badge.className = 'word-index';
+                    badge.textContent = i + 1;
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.placeholder = `Слово ${i + 1}`;
+                    input.maxLength = 30;
+                    input.value = existingValues[i] !== undefined ? existingValues[i] : '';
+
+                    input.addEventListener('input', () => {
+                        input.classList.remove('input-error');
+                        hideError();
+                        if (!isAnimating) {
+                            drawWheel(getWordsList(true));
+                        }
+                    });
+
+                    wrapper.appendChild(badge);
+                    wrapper.appendChild(input);
+                    wordsContainer.appendChild(wrapper);
+                }
+
+                drawWheel(getWordsList(true));
+            }
+
+            btnWordMinus.addEventListener('click', () => {
+                if (isAnimating) return;
+                hideError();
+                const current = parseInt(wordCountInput.value, 10) || 2;
+                if (current > 2) {
+                    generateWordFields(current - 1);
+                }
+            });
+
+            btnWordPlus.addEventListener('click', () => {
+                if (isAnimating) return;
+                hideError();
+                const current = parseInt(wordCountInput.value, 10) || 2;
+                if (current < 30) {
+                    generateWordFields(current + 1);
+                }
+            });
+
+            wordCountInput.addEventListener('change', () => {
+                if (isAnimating) return;
+                hideError();
+                const count = parseInt(wordCountInput.value, 10);
+                if (isNaN(count) || count < 2 || count > 30) {
+                    showError('Количество слов должно быть от 2 до 30.');
+                    generateWordFields(Math.max(2, Math.min(30, isNaN(count) ? 2 : count)));
+                    return;
+                }
+                generateWordFields(count);
+            });
+
+            function drawWheel(words) {
+                const count = words.length;
+                if (count === 0) return;
+
+                const centerX = wheelCanvas.width / 2;
+                const centerY = wheelCanvas.height / 2;
+                const radius = centerX - 16;
+                const sliceAngle = (2 * Math.PI) / count;
+
+                wheelCtx.clearRect(0, 0, wheelCanvas.width, wheelCanvas.height);
+
+                for (let i = 0; i < count; i++) {
+                    const startAngle = currentWheelAngle + i * sliceAngle;
+                    const endAngle = startAngle + sliceAngle;
+
+                    wheelCtx.beginPath();
+                    wheelCtx.moveTo(centerX, centerY);
+                    wheelCtx.arc(centerX, centerY, radius, startAngle, endAngle);
+                    wheelCtx.closePath();
+
+                    wheelCtx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+                    wheelCtx.fill();
+
+                    wheelCtx.lineWidth = 4;
+                    wheelCtx.strokeStyle = 'rgba(10, 14, 28, 0.72)';
+                    wheelCtx.stroke();
+
+                    wheelCtx.save();
+                    wheelCtx.translate(centerX, centerY);
+                    wheelCtx.rotate(startAngle + sliceAngle / 2);
+                    wheelCtx.textAlign = 'right';
+                    wheelCtx.textBaseline = 'middle';
+                    wheelCtx.fillStyle = '#ffffff';
+
+                    const fontSize = count > 18 ? 20 : count > 10 ? 26 : 32;
+                    wheelCtx.font = `700 ${fontSize}px Inter, sans-serif`;
+                    wheelCtx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+                    wheelCtx.shadowBlur = 6;
+
+                    let label = words[i];
+                    if (label.length > 15) {
+                        label = label.slice(0, 13) + '…';
+                    }
+
+                    wheelCtx.fillText(label, radius - 28, 0);
+                    wheelCtx.restore();
+                }
+
+                // Центральная втулка
+                wheelCtx.beginPath();
+                wheelCtx.arc(centerX, centerY, 44, 0, 2 * Math.PI);
+                wheelCtx.fillStyle = '#0f172a';
+                wheelCtx.fill();
+                wheelCtx.lineWidth = 6;
+                wheelCtx.strokeStyle = '#ffffff';
+                wheelCtx.stroke();
+
+                wheelCtx.beginPath();
+                wheelCtx.arc(centerX, centerY, 16, 0, 2 * Math.PI);
+                wheelCtx.fillStyle = '#06b6d4';
+                wheelCtx.fill();
+            }
+
+            function runWordsAnimation() {
+                const inputs = Array.from(wordsContainer.querySelectorAll('input'));
+                const words = getWordsList(false);
+                let hasEmpty = false;
+
+                inputs.forEach((input, idx) => {
+                    if (words[idx] === '') {
+                        input.classList.add('input-error');
+                        hasEmpty = true;
+                    } else {
+                        input.classList.remove('input-error');
+                    }
+                });
+
+                if (hasEmpty) {
+                    showError('Пожалуйста, заполните все поля со словами перед запуском!');
+                    return;
+                }
+
+                hideError();
+                isAnimating = true;
+                btnLaunch.disabled = true;
+                wordResultValue.classList.remove('pop');
+                wordResultLabel.textContent = 'Вращаем колесо...';
+                wordResultValue.textContent = '...';
+
+                const durationSec = parseFloat(wordDurationInput.value) || 4;
+                const durationMs = durationSec * 1000;
+                const count = words.length;
+                const sliceAngle = (2 * Math.PI) / count;
+                const winnerIndex = Math.floor(Math.random() * count);
+
+                // Указатель сверху находится под углом -Math.PI / 2
+                const targetBaseAngle = -Math.PI / 2 - (winnerIndex + 0.5) * sliceAngle;
+                const jitter = (Math.random() - 0.5) * sliceAngle * 0.55;
+                const extraSpins = (5 + Math.floor(durationSec / 2)) * 2 * Math.PI;
+
+                const startAngle = currentWheelAngle % (2 * Math.PI);
+                let deltaAngle = targetBaseAngle + jitter - startAngle;
+                deltaAngle = ((deltaAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+                const totalRotation = extraSpins + deltaAngle;
+
+                const startTime = performance.now();
+
+                function animateWheel(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / durationMs, 1);
+                    const eased = easeOutQuart(progress);
+
+                    currentWheelAngle = startAngle + totalRotation * eased;
+                    drawWheel(words);
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animateWheel);
+                    } else {
+                        isAnimating = false;
+                        btnLaunch.disabled = false;
+                        wordResultLabel.textContent = 'Выпало слово';
+                        wordResultValue.textContent = words[winnerIndex];
+                        wordResultValue.classList.add('pop');
+                        fireConfetti();
+                    }
+                }
+
+                requestAnimationFrame(animateWheel);
+            }
+
+            // === РЕЖИМ 3: МОНЕТКА (3D rotateX) ===
+            function selectCoinSide(side) {
+                if (isAnimating) return;
+                selectedCoinSide = side;
+                btnChooseHeads.classList.toggle('active', side === 'heads');
+                btnChooseTails.classList.toggle('active', side === 'tails');
+            }
+
+            btnChooseHeads.addEventListener('click', () => selectCoinSide('heads'));
+            btnChooseTails.addEventListener('click', () => selectCoinSide('tails'));
+
+            function runCoinAnimation() {
+                hideError();
+                isAnimating = true;
+                btnLaunch.disabled = true;
+                coinResultValue.classList.remove('pop');
+                coinOutcomeMsg.textContent = '';
+                coinOutcomeMsg.className = 'outcome-msg';
+                coinResultLabel.textContent = 'Монетка в воздухе...';
+                coinResultValue.textContent = '...';
+
+                const result = Math.random() < 0.5 ? 'heads' : 'tails';
+                const targetMod = result === 'heads' ? 0 : 180;
+
+                const startRotation = currentCoinRotation;
+                const currentMod = ((startRotation % 360) + 360) % 360;
+                const extraToTarget = (targetMod - currentMod + 360) % 360;
+
+                const durationSec = parseFloat(coinDurationInput.value) || 2;
+                const durationMs = durationSec * 1000;
+                const fullSpins = Math.max(4, Math.round(durationSec * 3)) * 360;
+                const totalDelta = fullSpins + extraToTarget;
+
+                const startTime = performance.now();
+
+                function animateCoin(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / durationMs, 1);
+
+                    // Вращение вокруг оси X
+                    const rotEased = easeOutCubic(progress);
+                    const angle = startRotation + totalDelta * rotEased;
+                    coinElement.style.transform = `rotateX(${angle}deg)`;
+
+                    // Параболический подлет вверх и масштаб
+                    const arc = Math.sin(progress * Math.PI);
+                    const translateY = -arc * 105;
+                    const scale = 1 + arc * 0.28;
+                    coinTossContainer.style.transform = `translateY(${translateY}px) scale(${scale})`;
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animateCoin);
+                    } else {
+                        currentCoinRotation = angle;
+                        coinElement.style.transform = `rotateX(${currentCoinRotation}deg)`;
+                        coinTossContainer.style.transform = 'translateY(0px) scale(1)';
+
+                        isAnimating = false;
+                        btnLaunch.disabled = false;
+
+                        const resultLabelText = result === 'heads' ? 'ОРЁЛ' : 'РЕШКА';
+                        coinResultLabel.textContent = 'Выпал(а)';
+                        coinResultValue.textContent = resultLabelText;
+                        coinResultValue.classList.add('pop');
+
+                        if (result === selectedCoinSide) {
+                            coinOutcomeMsg.textContent = 'Ты угадал! 🎉';
+                            coinOutcomeMsg.className = 'outcome-msg win';
+                            fireConfetti();
+                        } else {
+                            coinOutcomeMsg.textContent = 'Не повезло';
+                            coinOutcomeMsg.className = 'outcome-msg lose';
+                        }
+                    }
+                }
+
+                requestAnimationFrame(animateCoin);
+            }
+
+            // === РЕЖИМ 4: КЛАССИЧЕСКАЯ РУЛЕТКА (0–36) ===
+            function getRouletteColorInfo(num) {
+                if (num === 0) return { cls: 'r-green', hex: '#059669', name: 'Зелёное' };
+                if (ROULETTE_RED_NUMS.has(num)) return { cls: 'r-red', hex: '#dc2626', name: 'Красное' };
+                return { cls: 'r-black', hex: '#111827', name: 'Чёрное' };
+            }
+
+            function buildRouletteBetGrid() {
+                rouletteBetGrid.innerHTML = '';
+                for (let num = 0; num <= 36; num++) {
+                    const info = getRouletteColorInfo(num);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `r-bet-btn ${info.cls}` + (num === selectedRouletteNumber ? ' selected' : '');
+                    btn.textContent = num;
+                    btn.dataset.num = num;
+
+                    btn.addEventListener('click', () => {
+                        if (isAnimating) return;
+                        selectedRouletteNumber = num;
+                        rouletteBetGrid.querySelectorAll('.r-bet-btn').forEach(b => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+                        rouletteSelectedVal.textContent = `Выбрано: ${num} (${info.name})`;
+                    });
+
+                    rouletteBetGrid.appendChild(btn);
+                }
+            }
+
+            function drawRouletteWheel() {
+                const cx = rouletteCanvas.width / 2;
+                const cy = rouletteCanvas.height / 2;
+                const outerR = cx - 12;
+                const count = ROULETTE_ORDER.length;
+                const sliceAngle = (2 * Math.PI) / count;
+
+                rCtx.clearRect(0, 0, rouletteCanvas.width, rouletteCanvas.height);
+
+                // Деревянно-золотой обод
+                const rimGrad = rCtx.createRadialGradient(cx, cy, outerR * 0.78, cx, cy, outerR);
+                rimGrad.addColorStop(0, '#3b210e');
+                rimGrad.addColorStop(0.55, '#6b3a17');
+                rimGrad.addColorStop(0.88, '#2b1608');
+                rimGrad.addColorStop(1, '#d97706');
+
+                rCtx.beginPath();
+                rCtx.arc(cx, cy, outerR, 0, 2 * Math.PI);
+                rCtx.fillStyle = rimGrad;
+                rCtx.fill();
+
+                // Трек для шарика
+                rCtx.beginPath();
+                rCtx.arc(cx, cy, outerR * 0.87, 0, 2 * Math.PI);
+                rCtx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                rCtx.lineWidth = 2;
+                rCtx.stroke();
+
+                // Секторы с числами
+                const sectorOuterR = outerR * 0.80;
+                const sectorInnerR = outerR * 0.44;
+
+                for (let i = 0; i < count; i++) {
+                    const num = ROULETTE_ORDER[i];
+                    const info = getRouletteColorInfo(num);
+                    const startAngle = rouletteWheelAngle + i * sliceAngle;
+                    const endAngle = startAngle + sliceAngle;
+
+                    rCtx.beginPath();
+                    rCtx.arc(cx, cy, sectorOuterR, startAngle, endAngle);
+                    rCtx.arc(cx, cy, sectorInnerR, endAngle, startAngle, true);
+                    rCtx.closePath();
+
+                    rCtx.fillStyle = info.hex;
+                    rCtx.fill();
+                    rCtx.lineWidth = 2;
+                    rCtx.strokeStyle = '#d4af37';
+                    rCtx.stroke();
+
+                    // Цифра внутри сектора
+                    rCtx.save();
+                    rCtx.translate(cx, cy);
+                    rCtx.rotate(startAngle + sliceAngle / 2);
+                    rCtx.textAlign = 'center';
+                    rCtx.textBaseline = 'middle';
+                    rCtx.fillStyle = '#ffffff';
+                    rCtx.font = '700 20px "JetBrains Mono", monospace';
+                    rCtx.translate(sectorOuterR - 32, 0);
+                    rCtx.rotate(Math.PI / 2);
+                    rCtx.fillText(String(num), 0, 0);
+                    rCtx.restore();
+                }
+
+                // Внутренний конус барабана
+                const hubGrad = rCtx.createRadialGradient(cx, cy, 10, cx, cy, sectorInnerR);
+                hubGrad.addColorStop(0, '#1e293b');
+                hubGrad.addColorStop(0.7, '#0f172a');
+                hubGrad.addColorStop(1, '#334155');
+
+                rCtx.beginPath();
+                rCtx.arc(cx, cy, sectorInnerR, 0, 2 * Math.PI);
+                rCtx.fillStyle = hubGrad;
+                rCtx.fill();
+                rCtx.lineWidth = 5;
+                rCtx.strokeStyle = '#d4af37';
+                rCtx.stroke();
+
+                // Золотая крестовина в центре
+                rCtx.save();
+                rCtx.translate(cx, cy);
+                rCtx.rotate(rouletteWheelAngle);
+                for (let k = 0; k < 4; k++) {
+                    rCtx.rotate(Math.PI / 2);
+                    rCtx.beginPath();
+                    rCtx.moveTo(-10, 0);
+                    rCtx.lineTo(-10, -sectorInnerR * 0.62);
+                    rCtx.lineTo(10, -sectorInnerR * 0.62);
+                    rCtx.lineTo(10, 0);
+                    rCtx.closePath();
+                    rCtx.fillStyle = '#f59e0b';
+                    rCtx.fill();
+
+                    rCtx.beginPath();
+                    rCtx.arc(0, -sectorInnerR * 0.62, 13, 0, 2 * Math.PI);
+                    rCtx.fillStyle = '#fde68a';
+                    rCtx.fill();
+                }
+                rCtx.restore();
+
+                // Центральная кнопка
+                rCtx.beginPath();
+                rCtx.arc(cx, cy, 26, 0, 2 * Math.PI);
+                rCtx.fillStyle = '#fbbf24';
+                rCtx.fill();
+                rCtx.lineWidth = 4;
+                rCtx.strokeStyle = '#78350f';
+                rCtx.stroke();
+
+                // Белый шарик рулетки
+                const ballR = outerR * rouletteBallRadiusRatio;
+                const ballX = cx + Math.cos(rouletteBallAngle) * ballR;
+                const ballY = cy + Math.sin(rouletteBallAngle) * ballR;
+
+                rCtx.save();
+                rCtx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+                rCtx.shadowBlur = 10;
+                const ballGrad = rCtx.createRadialGradient(ballX - 4, ballY - 4, 2, ballX, ballY, 13);
+                ballGrad.addColorStop(0, '#ffffff');
+                ballGrad.addColorStop(0.7, '#e2e8f0');
+                ballGrad.addColorStop(1, '#94a3b8');
+                rCtx.beginPath();
+                rCtx.arc(ballX, ballY, 13, 0, 2 * Math.PI);
+                rCtx.fillStyle = ballGrad;
+                rCtx.fill();
+                rCtx.restore();
+            }
+
+            function runRouletteAnimation() {
+                hideError();
+                isAnimating = true;
+                btnLaunch.disabled = true;
+                rouletteResultLabel.textContent = 'Шарик запущен...';
+                rouletteResultDisplay.className = 'result-value';
+                rouletteResultDisplay.textContent = '...';
+                rouletteOutcomeMsg.textContent = '';
+                rouletteOutcomeMsg.className = 'outcome-msg';
+
+                const durationSec = parseFloat(rouletteDurationInput.value) || 5;
+                const durationMs = durationSec * 1000;
+                const count = ROULETTE_ORDER.length;
+                const sliceAngle = (2 * Math.PI) / count;
+
+                const winnerIndex = Math.floor(Math.random() * count);
+                const winnerNum = ROULETTE_ORDER[winnerIndex];
+
+                const startWheelAngle = rouletteWheelAngle % (2 * Math.PI);
+                const wheelSpins = (4 + Math.floor(durationSec / 2)) * 2 * Math.PI;
+                const targetWheelAngle = startWheelAngle + wheelSpins + Math.random() * 2 * Math.PI;
+
+                // Шарик крутится навстречу колесу и точно ложится в выпавшую ячейку
+                const finalPocketAngle = targetWheelAngle + (winnerIndex + 0.5) * sliceAngle;
+                const startBallAngle = rouletteBallAngle % (2 * Math.PI);
+                const ballSpins = (7 + Math.floor(durationSec / 1.5)) * 2 * Math.PI;
+                const diffToPocket = ((finalPocketAngle - startBallAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+                const targetBallAngle = startBallAngle - ballSpins - (2 * Math.PI - diffToPocket);
+
+                const startTime = performance.now();
+
+                function animateRoulette(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / durationMs, 1);
+
+                    const wheelEased = easeOutCubic(progress);
+                    const ballEased = easeOutQuart(progress);
+
+                    rouletteWheelAngle = startWheelAngle + (targetWheelAngle - startWheelAngle) * wheelEased;
+                    rouletteBallAngle = startBallAngle + (targetBallAngle - startBallAngle) * ballEased;
+
+                    if (progress < 0.65) {
+                        rouletteBallRadiusRatio = 0.87;
+                    } else {
+                        const dropProgress = (progress - 0.65) / 0.35;
+                        const dropEased = easeOutCubic(dropProgress);
+                        rouletteBallRadiusRatio = 0.87 - dropEased * (0.87 - 0.72);
+                    }
+
+                    drawRouletteWheel();
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animateRoulette);
+                    } else {
+                        isAnimating = false;
+                        btnLaunch.disabled = false;
+
+                        const info = getRouletteColorInfo(winnerNum);
+                        rouletteResultLabel.textContent = `Выпало число (${info.name})`;
+                        rouletteResultDisplay.className = `roulette-result-badge ${info.cls}`;
+                        rouletteResultDisplay.textContent = winnerNum;
+
+                        if (winnerNum === selectedRouletteNumber) {
+                            rouletteOutcomeMsg.textContent = 'Джекпот! Вы угадали точное число! 🎉';
+                            rouletteOutcomeMsg.className = 'outcome-msg win';
+                            fireConfetti();
+                        } else {
+                            rouletteOutcomeMsg.textContent = `Мимо! Ваша ставка была: ${selectedRouletteNumber}`;
+                            rouletteOutcomeMsg.className = 'outcome-msg lose';
+                        }
+                    }
+                }
+
+                requestAnimationFrame(animateRoulette);
+            }
+
+            // === КНОПКА ЗАПУСКА ===
+            btnLaunch.addEventListener('click', () => {
+                if (isAnimating) return;
+                if (currentMode === 'numbers') {
+                    runNumbersAnimation();
+                } else if (currentMode === 'words') {
+                    runWordsAnimation();
+                } else if (currentMode === 'coin') {
+                    runCoinAnimation();
+                } else if (currentMode === 'roulette') {
+                    runRouletteAnimation();
+                }
+            });
+
+            // === КОНФЕТТИ ===
+            function resizeConfetti() {
+                confettiCanvas.width = window.innerWidth;
+                confettiCanvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeConfetti);
+            resizeConfetti();
+
+            function fireConfetti() {
+                const colors = ['#a855f7', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#ffffff'];
+                for (let i = 0; i < 90; i++) {
+                    particles.push({
+                        x: window.innerWidth / 2,
+                        y: window.innerHeight / 2 - 40,
+                        vx: (Math.random() - 0.5) * 18,
+                        vy: (Math.random() - 0.7) * 18 - 4,
+                        size: Math.random() * 8 + 4,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rotation: Math.random() * 360,
+                        rotationSpeed: (Math.random() - 0.5) * 12,
+                        opacity: 1,
+                        gravity: 0.35
+                    });
+                }
+                if (!confettiAnimId) {
+                    animateConfetti();
+                }
+            }
+
+            function animateConfetti() {
+                cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += p.gravity;
+                    p.rotation += p.rotationSpeed;
+                    p.opacity -= 0.012;
+
+                    if (p.opacity <= 0 || p.y > confettiCanvas.height + 20) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+
+                    cCtx.save();
+                    cCtx.globalAlpha = p.opacity;
+                    cCtx.translate(p.x, p.y);
+                    cCtx.rotate((p.rotation * Math.PI) / 180);
+                    cCtx.fillStyle = p.color;
+                    cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    cCtx.restore();
+                }
+                if (particles.length > 0) {
+                    confettiAnimId = requestAnimationFrame(animateConfetti);
+                } else {
+                    confettiAnimId = null;
+                }
+            }
+
+            // === ИНИЦИАЛИЗАЦИЯ ===
+            generateWordFields(2);
+            buildRouletteBetGrid();
+            drawRouletteWheel();
+        });
+    </script>
+</body>
+</html>
